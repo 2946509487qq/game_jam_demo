@@ -1,0 +1,143 @@
+CCEffect %{
+  techniques:
+  - passes:
+    - vert: territory-vs:vert
+      frag: territory-fs:frag
+      depthStencilState:
+        depthTest: false
+        depthWrite: false
+      blendState:
+        targets:
+        - blend: true
+          blendSrc: src_alpha
+          blendDst: one_minus_src_alpha
+          blendDstAlpha: one_minus_src_alpha
+      rasterizerState:
+        cullMode: none
+      properties:
+        redData: { value: [0.22, 0.28, 0.0, 0.0] }
+        blueData: { value: [0.76, 0.28, 0.0, 0.0] }
+        greenData: { value: [0.50, 0.75, 0.0, 0.0] }
+        yellowData: { value: [0.50, 0.50, 0.0, 0.0] }
+        redColor: { value: [0.72, 0.08, 0.10, 1.0] }
+        blueColor: { value: [0.06, 0.24, 0.68, 1.0] }
+        greenColor: { value: [0.08, 0.48, 0.22, 1.0] }
+        yellowColor: { value: [0.82, 0.57, 0.08, 1.0] }
+        borderLightColor: { value: [0.79, 0.73, 0.60, 1.0] }
+        borderDarkColor: { value: [0.35, 0.25, 0.18, 1.0] }
+        territoryParams: { value: [0.0, 0.014, 0.0032, 0.38] }
+        borderParams: { value: [0.65, 72.0, 0.0, 0.0] }
+        shapeParams: { value: [0.075, 4.2, 0.35, 0.0] }
+}%
+
+CCProgram territory-vs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+  #if USE_LOCAL
+    #include <builtin/uniforms/cc-local>
+  #endif
+  in vec3 a_position;
+  in vec2 a_texCoord;
+  in vec4 a_color;
+  out vec2 v_uv;
+  out vec4 v_color;
+  vec4 vert () {
+    vec4 pos = vec4(a_position, 1.0);
+    #if USE_LOCAL
+      pos = cc_matWorld * pos;
+    #endif
+    v_uv = a_texCoord;
+    v_color = a_color;
+    return cc_matViewProj * pos;
+  }
+}%
+
+CCProgram territory-fs %{
+  precision highp float;
+  in vec2 v_uv;
+  in vec4 v_color;
+  #pragma builtin(local)
+  layout(set = 2, binding = 12) uniform sampler2D cc_spriteTexture;
+  uniform Constant {
+    vec4 redData;
+    vec4 blueData;
+    vec4 greenData;
+    vec4 yellowData;
+    vec4 redColor;
+    vec4 blueColor;
+    vec4 greenColor;
+    vec4 yellowColor;
+    vec4 borderLightColor;
+    vec4 borderDarkColor;
+    vec4 territoryParams;
+    vec4 borderParams;
+    vec4 shapeParams;
+  };
+  float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+  float valueNoise(vec2 p) {
+    vec2 i = floor(p); vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0)), f.x), f.y);
+  }
+  float terrainNoise(vec2 p) {
+    float value = 0.0; float amplitude = 0.55;
+    for (int i = 0; i < 4; i++) { value += valueNoise(p) * amplitude; p = p * 2.03 + 7.17; amplitude *= 0.48; }
+    return value - 0.5;
+  }
+  void insertDistance(float value, float id, inout float first, inout float second, inout float faction) {
+    if (value < first) { second = first; first = value; faction = id; }
+    else if (value < second) { second = value; }
+  }
+  vec4 frag () {
+    vec4 base = texture(cc_spriteTexture, v_uv);
+    float progress = territoryParams.x;
+    float irregularity = territoryParams.y;
+    float borderWidth = territoryParams.z;
+    vec2 ratio = vec2(1.0, 1.45);
+    float warpScale = shapeParams.y;
+    vec2 warp = vec2(
+      terrainNoise(v_uv * warpScale + vec2(2.1, 9.3)),
+      terrainNoise(v_uv * warpScale + vec2(17.4, 4.8))
+    );
+    warp += vec2(
+      terrainNoise(v_uv * warpScale * 2.7 + vec2(31.2, 7.6)),
+      terrainNoise(v_uv * warpScale * 2.7 + vec2(5.4, 26.8))
+    ) * shapeParams.z;
+    vec2 warpedUV = v_uv + warp * shapeParams.x;
+    const float junctionY = 0.45;
+    const float edgeY = 0.80;
+    float leftLine = warpedUV.y - (edgeY + (junctionY - edgeY) * (warpedUV.x / 0.5));
+    float rightLine = warpedUV.y - (junctionY + (edgeY - junctionY) * ((warpedUV.x - 0.5) / 0.5));
+    float centerLine = warpedUV.x - 0.5;
+    float faction = 0.0;
+    bool bottom = leftLine > 0.0 && rightLine > 0.0;
+    if (bottom) faction = 2.0;
+    else if (centerLine > 0.0) faction = 1.0;
+    float first = bottom ? min(abs(leftLine), abs(rightLine)) : abs(centerLine);
+    float second = first + 0.08;
+    first += terrainNoise(v_uv * 11.0 + 27.1) * irregularity;
+    second += terrainNoise(v_uv * 11.0 + 41.9) * irregularity;
+    vec4 factionColor = redColor;
+    if (faction > 0.5) factionColor = blueColor;
+    if (faction > 1.5) factionColor = greenColor;
+    vec4 result = mix(base, factionColor, territoryParams.w);
+    float lineNoise = terrainNoise(v_uv * borderParams.y + 71.3);
+    float fineNoise = valueNoise(v_uv * borderParams.y * 2.7 + 19.7) - 0.5;
+    float roughness = borderParams.x;
+    float distanceToBorder = second - first + lineNoise * borderWidth * roughness * 0.55;
+    float outerWidth = borderWidth * 1.9 * (1.0 + lineNoise * roughness);
+    float innerWidth = borderWidth * 0.72 * (1.0 + fineNoise * roughness * 0.9);
+    float outerBorder = 1.0 - smoothstep(outerWidth, outerWidth + 0.00065, distanceToBorder);
+    float innerBorder = 1.0 - smoothstep(innerWidth, innerWidth + 0.00042, distanceToBorder);
+    vec4 roughLight = borderLightColor * (0.94 + fineNoise * 0.12);
+    vec4 roughDark = borderDarkColor * (0.92 + lineNoise * 0.16);
+    roughLight.a = borderLightColor.a; roughDark.a = borderDarkColor.a;
+    result = mix(result, roughLight, outerBorder * 0.82);
+    result = mix(result, roughDark, innerBorder * 0.88);
+    return result * v_color;
+  }
+}%
