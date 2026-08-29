@@ -15,9 +15,11 @@ export class GameController extends Component {
     @property({ type: Label }) eventCountdownLabel: Label | null = null;
     @property({ type: Node }) eventTipNode: Node | null = null;
     @property({ type: Label }) eventTipLabel: Label | null = null;
+    @property({ type: Label }) selectEventTargetCountdownLabel: Label | null = null;
     @property({ type: Node }) eventTargetPanel: Node | null = null;
     @property({ type: [Node] }) eventTargetNodes: Node[] = [];
     @property public eventSelectionSeconds = 5;
+    @property public selectEventTagertCooldown = 5;
     @property({ type: TerritoryErosionTest }) territoryMap: TerritoryErosionTest | null = null;
     @property({ type: [Node] }) territoryNameLabels: Node[] = [];
     @property({ type: [Node] }) territoryCityLabels: Node[] = [];
@@ -43,7 +45,7 @@ export class GameController extends Component {
         }
         if (this.state?.phase === 'TargetSelection') {
             this.eventRemaining = Math.max(0, this.eventRemaining - dt);
-            if (this.eventCountdownLabel) this.eventCountdownLabel.string = `倒计时：${Math.ceil(this.eventRemaining)}s`;
+            if (this.selectEventTargetCountdownLabel) this.selectEventTargetCountdownLabel.string = `倒计时：${Math.ceil(this.eventRemaining)}s`;
             if (this.eventRemaining <= 0) this.submitEvent();
         }
         if (this.state?.phase === 'RoundStart' && (!this.storyDialog || this.storyDialog.finished)) {
@@ -74,7 +76,7 @@ export class GameController extends Component {
             return;
         }
         this.state.phase = 'TargetSelection' as any;
-        this.eventRemaining = this.eventSelectionSeconds;
+        this.eventRemaining = this.selectEventTagertCooldown;
         this.target = this.findDefaultTarget();
         this.syncEventPanels();
         this.refresh();
@@ -176,6 +178,8 @@ export class GameController extends Component {
         if (this.eventPanel) this.eventPanel.active = eventActive;
         if (this.eventTipNode) this.eventTipNode.active = targetActive;
         if (this.eventTargetPanel) this.eventTargetPanel.active = targetActive;
+        if (this.eventCountdownLabel?.node) this.eventCountdownLabel.node.active = eventActive;
+        if (this.selectEventTargetCooldownLabel?.node) this.selectEventTargetCooldownLabel.node.active = targetActive;
         if (this.eventTipLabel) {
             this.eventTipLabel.string = this.selected === EventType.Raid ? '请选择一个国家作为奇袭目标' : '请选择一个国家作为约战对象';
         }
