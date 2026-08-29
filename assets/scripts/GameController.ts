@@ -13,6 +13,10 @@ export class GameController extends Component {
     @property({ type: Label }) logLabel: Label | null = null;
     @property({ type: Node }) eventPanel: Node | null = null;
     @property({ type: Label }) eventCountdownLabel: Label | null = null;
+    @property({ type: Node }) eventTipNode: Node | null = null;
+    @property({ type: Label }) eventTipLabel: Label | null = null;
+    @property({ type: Node }) eventTargetPanel: Node | null = null;
+    @property({ type: [Node] }) eventTargetNodes: Node[] = [];
     @property public eventSelectionSeconds = 5;
     @property({ type: TerritoryErosionTest }) territoryMap: TerritoryErosionTest | null = null;
     @property({ type: [Node] }) territoryNameLabels: Node[] = [];
@@ -26,6 +30,7 @@ export class GameController extends Component {
     private propCards: PropCardView[] = [];
     private state!: GameState; private selected: EventType = EventType.Hunt; private target = 1; private actions: RoundAction[] = []; private selectedItems: ItemType[] = []; private paused = false;
     onLoad() {
+        this.bindEventTargets();
         this.newGame();
         this.rebuildPropCards();
     }
@@ -36,6 +41,11 @@ export class GameController extends Component {
             if (this.eventCountdownLabel) this.eventCountdownLabel.string = `倒计时：${Math.ceil(this.eventRemaining)}s`;
             if (this.eventRemaining <= 0) this.chooseEvent(this.selected);
         }
+        if (this.state?.phase === 'TargetSelection') {
+            this.eventRemaining = Math.max(0, this.eventRemaining - dt);
+            if (this.eventCountdownLabel) this.eventCountdownLabel.string = `倒计时：${Math.ceil(this.eventRemaining)}s`;
+            if (this.eventRemaining <= 0) this.submitEvent();
+        }
         if (this.state?.phase === 'RoundStart' && (!this.storyDialog || this.storyDialog.finished)) {
             this.state.phase = 'EventSelection' as any;
             this.eventRemaining = this.eventSelectionSeconds;
@@ -43,9 +53,33 @@ export class GameController extends Component {
             if (this.eventPanel) this.eventPanel.active = true;
         }
     }
-    newGame() { this.state = createInitialState(); this.actions = []; this.state.phase = this.storyDialog ? 'RoundStart' as any : 'EventSelection' as any; this.eventRemaining = this.eventSelectionSeconds; this.storyDialog?.start(); this.refresh(); this.updateTerritoryMap(); if (this.eventPanel) this.eventPanel.active = !this.storyDialog; }
-    chooseEvent(event: EventType) { if (this.state.phase !== 'EventSelection') return; this.selected = event; if (this.eventPanel) this.eventPanel.active = false; this.submitEvent(); }
-    selectTarget(id: number) { if (id >= 0 && id < this.state.players.length && id !== 0) this.target = id; }
+    newGame() {
+        this.state = createInitialState();
+        this.actions = [];
+        this.selected = EventType.Hunt;
+        this.target = 1;
+        this.state.phase = this.storyDialog ? 'RoundStart' as any : 'EventSelection' as any;
+        this.eventRemaining = this.eventSelectionSeconds;
+        this.storyDialog?.start();
+        this.syncEventPanels();
+        this.refresh();
+        this.updateTerritoryMap();
+        if (this.eventPanel) this.eventPanel.active = !this.storyDialog;
+    }
+    chooseEvent(event: EventType) {
+        if (this.state.phase !== 'EventSelection') return;
+        this.selected = event;
+        if (event === EventType.Defend || event === EventType.Hunt) {
+            this.submitEvent();
+            return;
+        }
+        this.state.phase = 'TargetSelection' as any;
+        this.eventRemaining = this.eventSelectionSeconds;
+        this.target = this.findDefaultTarget();
+        this.syncEventPanels();
+        this.refresh();
+    }
+    selectTarget(id: number) { if (this.state.phase === 'TargetSelection' && id > 0 && id < this.state.players.length) this.target = id; }
     selectItem(index: number) {
         if (this.state.phase !== 'ItemSelection') return;
         const cardIndex = Number(index);
@@ -67,7 +101,14 @@ export class GameController extends Component {
     togglePause() { this.paused = !this.paused; }
     restart() { this.newGame(); this.rebuildPropCards(); }
     chooseTarget(id: number) { this.target = id; }
-    submitEvent() { if (this.state.phase !== 'EventSelection') return; this.actions.push({ playerId: 0, event: this.selected, targetId: this.target, shots: 1, items: [] }); for (let i = 1; i < this.state.players.length; i++) this.actions.push(this.aiAction(i)); this.state.phase = 'ItemSelection' as any; this.refresh(); }
+    submitEvent() {
+        if (this.state.phase !== 'EventSelection' && this.state.phase !== 'TargetSelection') return;
+        this.actions = [{ playerId: 0, event: this.selected, targetId: this.target, shots: 1, items: [] }];
+        for (let i = 1; i < this.state.players.length; i++) this.actions.push(this.aiAction(i));
+        this.state.phase = 'ItemSelection' as any;
+        this.syncEventPanels();
+        this.refresh();
+    }
     submitItems(items?: ItemType[]) {
         if (this.state.phase !== 'ItemSelection') return;
         // Cocos Button 会传入 Event 参数，不能把它当作道具数组；始终使用内部选择结果。
@@ -84,14 +125,14 @@ export class GameController extends Component {
         }
         // 结算展示期间禁止再次选择；展示完成后进入下一天并重新弹出事件窗口。
         this.state.phase = 'ResultDisplay' as any;
-        if (this.eventPanel) this.eventPanel.active = false;
+        this.syncEventPanels();
         this.refresh();
         this.scheduleOnce(() => {
             this.state.day += 1;
             this.state.phase = 'EventSelection' as any;
             this.eventRemaining = this.eventSelectionSeconds;
             this.rebuildPropCards();
-            if (this.eventPanel) this.eventPanel.active = true;
+            this.syncEventPanels();
             this.refresh();
         }, 2.0);
     }
@@ -110,7 +151,37 @@ export class GameController extends Component {
         const inventory = this.state.players[0].inventory;
         inventory.forEach((_, index) => { const node = instantiate(this.propCardPrefab!); node.parent = this.propCardsContainer; const view = node.getComponent(PropCardView) || node.addComponent(PropCardView); view.setup(index, i => this.selectItem(i)); this.propCards.push(view); });
     }
-    private refresh() { if (this.statusLabel) this.statusLabel.string = `第${Math.max(1, this.state.day - 1)}天  ${this.state.phase}${this.state.winner !== null ? `\n${this.state.players[this.state.winner]?.name}获胜` : ''}\n` + this.state.players.map(p => `${p.name}: ${p.cities}${p.alive ? '' : '（淘汰）'}`).join('    '); if (this.logLabel) this.logLabel.string = this.state.log.slice(-8).join('\n'); this.updateTerritoryMap(); }
+    private bindEventTargets(): void {
+        this.eventTargetNodes.forEach((node, index) => {
+            if (!node) return;
+            node.off(Node.EventType.TOUCH_END);
+            node.on(Node.EventType.TOUCH_END, () => this.handleEventTargetClick(index), this);
+        });
+    }
+    private handleEventTargetClick(index: number): void {
+        if (this.state.phase !== 'TargetSelection') return;
+        this.selectTarget(index + 1);
+        this.submitEvent();
+    }
+    private findDefaultTarget(): number {
+        const playerCount = this.state?.players.length ?? 0;
+        for (let i = 1; i < playerCount; i++) {
+            if (this.state.players[i]?.alive) return i;
+        }
+        return 1;
+    }
+    private syncEventPanels(): void {
+        const eventActive = this.state?.phase === 'EventSelection';
+        const targetActive = this.state?.phase === 'TargetSelection';
+        if (this.eventPanel) this.eventPanel.active = eventActive;
+        if (this.eventTipNode) this.eventTipNode.active = targetActive;
+        if (this.eventTargetPanel) this.eventTargetPanel.active = targetActive;
+        if (this.eventTipLabel) {
+            this.eventTipLabel.string = this.selected === EventType.Raid ? '请选择一个国家作为奇袭目标' : '请选择一个国家作为约战对象';
+        }
+        this.eventTargetNodes.forEach(node => { if (node) node.active = targetActive; });
+    }
+    private refresh() { if (this.statusLabel) this.statusLabel.string = `第${Math.max(1, this.state.day)}天`; if (this.logLabel) this.logLabel.string = this.state.log.slice(-8).join('\n'); this.updateTerritoryMap(); }
     private updateTerritoryMap() {
         const cities = this.state.players.map(p => p.cities);
         this.territoryMap?.setTerritoryCities(cities);

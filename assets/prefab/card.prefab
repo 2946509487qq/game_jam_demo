@@ -35,7 +35,7 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -293.125,
+      "x": 0,
       "y": 0,
       "z": 0
     },
@@ -76,8 +76,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 163.75,
-      "height": 250
+      "width": 280,
+      "height": 241
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -108,17 +108,17 @@
     "_color": {
       "__type__": "cc.Color",
       "r": 255,
-      "g": 166,
-      "b": 7,
+      "g": 255,
+      "b": 255,
       "a": 255
     },
     "_spriteFrame": {
-      "__uuid__": "7d8f9b89-4fd1-4c9f-a3ab-38ec7cded7ca@f9941",
+      "__uuid__": "16ae0e03-66f3-4d4f-a2cc-b968a1712ac9@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
     "_fillType": 0,
-    "_sizeMode": 0,
+    "_sizeMode": 2,
     "_fillCenter": {
       "__type__": "cc.Vec2",
       "x": 0,
@@ -126,7 +126,7 @@
     },
     "_fillStart": 0,
     "_fillRange": 0,
-    "_isTrimmedMode": true,
+    "_isTrimmedMode": false,
     "_useGrayscale": false,
     "_atlas": null,
     "_id": ""
@@ -212,6 +212,7 @@
       "__id__": 0
     },
     "fileId": "65/pV0dE1J0prennnf6OQb",
+    "instance": null,
     "targetOverrides": null
   }
 ]

@@ -19,7 +19,7 @@
         "wrapModeT": "clamp-to-edge",
         "minfilter": "linear",
         "magfilter": "linear",
-        "mipfilter": "none",
+        "mipfilter": "nearest",
         "anisotropy": 0,
         "isUuid": true,
         "imageUuidOrDatabaseUri": "a89f118c-0c1a-4aae-8052-b1340238e6bd",
@@ -46,9 +46,9 @@
         "trimX": 0,
         "trimY": 0,
         "width": 750,
-        "height": 462,
+        "height": 378,
         "rawWidth": 750,
-        "rawHeight": 462,
+        "rawHeight": 378,
         "borderTop": 0,
         "borderBottom": 0,
         "borderLeft": 0,
@@ -61,16 +61,16 @@
         "vertices": {
           "rawPosition": [
             -375,
-            -231,
+            -189,
             0,
             375,
-            -231,
+            -189,
             0,
             -375,
-            231,
+            189,
             0,
             375,
-            231,
+            189,
             0
           ],
           "indexes": [
@@ -83,9 +83,9 @@
           ],
           "uv": [
             0,
-            462,
+            378,
             750,
-            462,
+            378,
             0,
             0,
             750,
@@ -103,12 +103,12 @@
           ],
           "minPos": [
             -375,
-            -231,
+            -189,
             0
           ],
           "maxPos": [
             375,
-            231,
+            189,
             0
           ]
         },

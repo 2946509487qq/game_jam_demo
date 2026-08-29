@@ -1,4 +1,4 @@
-export enum RoundPhase { RoundStart = 'RoundStart', EventSelection = 'EventSelection', ItemSelection = 'ItemSelection', Resolution = 'Resolution', ResultDisplay = 'ResultDisplay', GameOver = 'GameOver' }
+export enum RoundPhase { RoundStart = 'RoundStart', EventSelection = 'EventSelection', TargetSelection = 'TargetSelection', ItemSelection = 'ItemSelection', Resolution = 'Resolution', ResultDisplay = 'ResultDisplay', GameOver = 'GameOver' }
 export enum EventType { Duel = 'duel', Raid = 'raid', Defend = 'defend', Hunt = 'hunt' }
 export enum ItemType { SkyEscape, Cry, Architect, Rest, Mine, Wolf, Love, Chaos, Clone, LoveBrain, LoneStar, Retreat, Seclusion, Nullify }
 
